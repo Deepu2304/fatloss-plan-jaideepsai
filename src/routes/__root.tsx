@@ -14,7 +14,7 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'Gut-Friendly Fat-Loss Diet Guide',
+        title: 'Personal Diet Plans · Deepu & Amrutha',
       },
     ],
   }),

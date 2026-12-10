@@ -1,33 +1,34 @@
-# Gut-Friendly Fat-Loss Diet Guide
+# Personal Diet Plans
 
-A personalized 7-day fat-loss and gastritis-safe diet plan web application. The app provides daily meal plans with exact portions, step-by-step preparation instructions, food safety guides, workout meal timing, and a high-protein food reference — all tailored for someone managing gastritis while pursuing fat loss.
+A two-profile meal-planning app for Deepu and Amrutha. It includes separate 4-digit profile locks, seven-day meal plans, meal and daily macro estimates, progress tracking, grocery lists, daily routines, and home/gym workout suggestions.
 
-## Key Technologies
-
-| Layer | Technology |
-|-------|------------|
-| Framework | [TanStack Start](https://tanstack.com/start) |
-| Frontend | React 19, TanStack Router v1 |
-| Build | Vite 7 |
-| Styling | Tailwind CSS 4 |
-| Language | TypeScript 5.7 (strict mode) |
-| Deployment | [Netlify](https://netlify.com) |
-
-## Features
-
-- **7-Day Meal Plan** — Browse each day's breakfast, lunch, snack, and dinner with exact gram/portion measurements
-- **Step-by-Step Prep** — Expandable preparation instructions for every meal
-- **Safe vs Avoid Foods** — Curated guide of gut-friendly and trigger foods
-- **Workout Meal Timing** — Schedule and tips for pre/during/post workout nutrition
-- **Protein Guide** — Vegetarian and non-vegetarian high-protein options safe for gastritis
-
-## Running Locally
+## Local development
 
 ```bash
 npm install
+npm test
 npm run dev
 ```
 
-The app will be available at [http://localhost:3000](http://localhost:3000).
+Run `npm run build` before publishing. Netlify publishes the TanStack Start app from `dist/client` and the secure chat endpoint from `netlify/functions/chat.mjs`.
 
-> Requires Node.js v18+.
+## Chat configuration
+
+Set these as Netlify environment variables. Keep secret values out of GitHub and client-side `VITE_` variables.
+
+- `OPENAI_API_KEY`, `OPENAI_MODEL`
+- `TURNSTILE_SECRET_KEY`, `VITE_TURNSTILE_SITE_KEY`
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
+- `ALLOWED_ORIGINS` with the production site and `http://localhost` for the Android WebView
+
+Configure the Turnstile site key for both the production hostname and `localhost` if chat is enabled in the Android app.
+
+## Android app
+
+The standalone Android project is in the sibling `DietPlanAndroid` folder in the local `React` directory. Use Android Studio with JDK 21 to build and install it. The app asks for notification permission when reminders are enabled; it schedules preparation reminders an hour before that profile’s meal times and a grocery-list reminder on Sundays.
+
+## Nutrition and activity notes
+
+Macro totals are planning estimates based on the displayed meals, not laboratory analysis. For Amrutha, the app provides a general balanced plan and does not claim to treat PCOS. PCOS guidance does not identify one diet or exercise style as best for everyone. Exercise suggestions are gradual starting points; stop for concerning symptoms and seek clinical advice when needed.
+
+Sources: [2023 international PCOS guideline](https://academic.oup.com/humrep/article/38/9/1655/7241786), [WHO adult physical activity guidance](https://www.who.int/initiatives/behealthy/physical-activity/).

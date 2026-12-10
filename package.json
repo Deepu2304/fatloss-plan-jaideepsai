@@ -4,12 +4,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev --port 3000",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "node --test"
   },
   "dependencies": {
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@upstash/ratelimit": "^2.0.7",
+    "@upstash/redis": "^1.35.3",
     "@tailwindcss/vite": "^4.0.6",
     "@tanstack/react-router": "^1.168.22",
-    "@tanstack/react-start": "^1.167.41",
+    "@tanstack/react-start": "1.168.60",
     "@tanstack/router-plugin": "^1.167.22",
     "highlight.js": "^11.11.1",
     "lucide-react": "^0.576.0",
@@ -31,5 +36,10 @@
     "typescript": "^5.7.2",
     "rimraf": "^6.0.1",
     "vite": "^7.1.7"
+  },
+  "overrides": {
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.12",
+    "tar": "^8.1.7"
   }
 }
