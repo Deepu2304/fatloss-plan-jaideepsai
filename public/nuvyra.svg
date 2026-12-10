@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 160">
+  <defs>
+    <linearGradient id="sage" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#DCE4D9"/><stop offset=".5" stop-color="#A9BBA6"/><stop offset="1" stop-color="#66866F"/></linearGradient>
+  </defs>
+  <rect width="440" height="160" rx="18" fill="#111713"/>
+  <g transform="translate(30 30) scale(.9)"><path fill="url(#sage)" d="M25 91V28c0-17 20-25 32-13l47 46c5 5 12 5 17 0l15-15v39c0 18-20 25-33 12L63 57c-6-6-15-2-15 7v27c0 18-23 18-23 0Z"/></g>
+  <text x="185" y="91" fill="#F4F5EF" font-family="Arial,sans-serif" font-size="36" font-weight="400" letter-spacing="10">NUVYRA</text>
+  <text x="188" y="119" fill="#A9BBA6" font-family="Arial,sans-serif" font-size="10" letter-spacing="5">OWN YOUR EVERYDAY.</text>
+</svg>

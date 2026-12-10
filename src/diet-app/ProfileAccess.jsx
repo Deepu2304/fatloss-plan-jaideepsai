@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { NuvyraWordmark } from "./NuvyraBrand.jsx";
+import { makePinCredentials, verifyPin } from "./pinSecurity.js";
 
 export const PROFILE_STORE_KEY = "diet-profile-registry";
 export const DEFAULT_PROFILES = [
@@ -16,23 +18,6 @@ export const DEFAULT_PROFILES = [
     exclusions: ["paneer", "tofu", "rajma", "dal makhani"], pinSalt: "", pinHash: "",
   },
 ];
-
-const toBase64 = (bytes) => btoa(String.fromCharCode(...bytes));
-const fromBase64 = (value) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
-
-async function hashPin(pin, salt) {
-  if (!globalThis.crypto?.subtle) throw new Error("PIN setup requires a secure site (HTTPS or localhost).");
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: fromBase64(salt), iterations: 250_000, hash: "SHA-256" }, key, 256);
-  return toBase64(new Uint8Array(bits));
-}
-
-function sameHash(left, right) {
-  if (left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
-  return difference === 0;
-}
 
 export default function ProfileAccess({ profiles, onProfilesChange, onUnlock }) {
   const [selectedId, setSelectedId] = useState("");
@@ -57,14 +42,11 @@ export default function ProfileAccess({ profiles, onProfilesChange, onUnlock }) 
     setError("");
     try {
       if (selected.pinHash) {
-        const submittedHash = await hashPin(pin, selected.pinSalt);
-        if (!sameHash(submittedHash, selected.pinHash)) { setError("That PIN didn’t match. Try again."); return; }
+        if (!await verifyPin(pin, selected)) { setError("That PIN didn’t match. Try again."); return; }
         onUnlock(selected);
       } else {
         if (pin !== confirmPin) { setError("The PINs don’t match."); return; }
-        const salt = toBase64(crypto.getRandomValues(new Uint8Array(16)));
-        const pinHash = await hashPin(pin, salt);
-        const updated = { ...selected, pinSalt: salt, pinHash };
+        const updated = { ...selected, ...await makePinCredentials(pin) };
         onProfilesChange(profiles.map((profile) => profile.id === updated.id ? updated : profile));
         onUnlock(updated);
       }
@@ -77,7 +59,8 @@ export default function ProfileAccess({ profiles, onProfilesChange, onUnlock }) 
 
   return <main className="profile-gate">
     <section className="profile-gate-card">
-      <span className="eyebrow">PERSONAL DIET PLANS</span>
+      <NuvyraWordmark />
+      <span className="eyebrow gate-eyebrow">YOUR PERSONAL WELLNESS SPACE</span>
       <h1>Who’s eating today?</h1>
       <p>Choose a profile to open its separate meal plan and progress logs.</p>
       <div className="profile-tiles">{profiles.map((profile) => <button className={selectedId === profile.id ? "profile-tile selected" : "profile-tile"} key={profile.id} onClick={() => choose(profile)}><span className="avatar">{profile.name.slice(0, 1)}</span><b>{profile.name}</b><small>{profile.subtitle}</small><em>{profile.pinHash ? "Enter profile PIN" : "Set a 4-digit PIN"}</em></button>)}</div>
@@ -91,4 +74,43 @@ export default function ProfileAccess({ profiles, onProfilesChange, onUnlock }) 
       <div className="pin-privacy">PINs are stored as salted hashes on this device. This is a casual profile lock, not account-grade security; someone with browser developer tools can bypass it. Profile information and trackers are stored locally in this browser.</div>
     </section>
   </main>;
+}
+
+export function PinChangePanel({ profile, onUpdateProfile }) {
+  const [open, setOpen] = useState(false);
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const close = () => { setOpen(false); setCurrentPin(""); setNewPin(""); setConfirmPin(""); setMessage(""); };
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!/^\d{4}$/.test(newPin)) { setMessage("Choose a new four-digit PIN."); return; }
+    if (newPin !== confirmPin) { setMessage("The new PINs don’t match."); return; }
+    if (newPin === currentPin) { setMessage("Choose a PIN different from your current one."); return; }
+    setBusy(true);
+    try {
+      if (!await verifyPin(currentPin, profile)) { setMessage("Your current PIN didn’t match."); return; }
+      onUpdateProfile({ ...profile, ...await makePinCredentials(newPin) });
+      setMessage("Your profile PIN has been changed.");
+      setCurrentPin(""); setNewPin(""); setConfirmPin("");
+    } catch (error) {
+      setMessage(error.message || "Could not change the PIN. Try again.");
+    } finally { setBusy(false); }
+  };
+
+  return <section className="pin-settings">
+    <div><b>Profile PIN</b><p>Change the four-digit PIN used to open {profile.name}’s profile.</p></div>
+    {!open ? <button className="switch-profile" onClick={() => { setOpen(true); setMessage(""); }}>Change PIN</button> : <form className="pin-change-form" onSubmit={submit}>
+      <label>Current PIN<input inputMode="numeric" autoComplete="current-password" maxLength={4} value={currentPin} onChange={(event) => setCurrentPin(event.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="••••"/></label>
+      <label>New PIN<input inputMode="numeric" autoComplete="new-password" maxLength={4} value={newPin} onChange={(event) => setNewPin(event.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="••••"/></label>
+      <label>Confirm new PIN<input inputMode="numeric" autoComplete="new-password" maxLength={4} value={confirmPin} onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="••••"/></label>
+      {message && <p className={message.includes("changed") ? "pin-success" : "pin-error"} role="status">{message}</p>}
+      <div className="pin-change-actions"><button className="primary" disabled={busy}>{busy ? "Saving…" : "Save new PIN"}</button><button className="switch-profile" type="button" onClick={close}>Cancel</button></div>
+    </form>}
+    <small>PINs are stored as salted hashes on this device. This profile lock is for convenience, not account-grade security.</small>
+  </section>;
 }

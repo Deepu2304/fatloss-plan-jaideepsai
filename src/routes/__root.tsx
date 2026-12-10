@@ -5,6 +5,13 @@ import '../styles.css'
 
 export const Route = createRootRoute({
   head: () => ({
+    links: [
+      {
+        rel: 'icon',
+        href: '/nuvyra.svg',
+        type: 'image/svg+xml',
+      },
+    ],
     meta: [
       {
         charSet: 'utf-8',
@@ -14,7 +21,7 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'Personal Diet Plans · Deepu & Amrutha',
+        title: 'NUVYRA · Own your everyday',
       },
     ],
   }),

@@ -4,6 +4,7 @@ import { mealPlan } from "../src/diet-app/mealPlan.js";
 import { amruthaMealPlan } from "../src/diet-app/amruthaPlan.js";
 import { routinePlans } from "../src/diet-app/routines.js";
 import { buildReminderNotifications } from "../src/diet-app/reminders.js";
+import { makePinCredentials, verifyPin } from "../src/diet-app/pinSecurity.js";
 
 test("both profiles have seven days and Saturday meal items are vegetarian", () => {
   for (const plan of [mealPlan, amruthaMealPlan]) {
@@ -37,4 +38,16 @@ test("prep reminders use each profile's actual times and grocery reminder is Sun
     const grocery = reminders.find((item) => item.title === "Sunday grocery list");
     assert.deepEqual(grocery.schedule.on, { weekday: 1, hour: 9, minute: 0 });
   }
+});
+
+test("profile PINs are salted, verifiable, and replaceable without storing the PIN", async () => {
+  const first = { id: "deepu", ...await makePinCredentials("1234") };
+  const second = { id: "deepu", ...await makePinCredentials("5678") };
+  assert.notEqual(first.pinSalt, second.pinSalt);
+  assert.notEqual(first.pinHash, second.pinHash);
+  assert.equal(await verifyPin("1234", first), true);
+  assert.equal(await verifyPin("0000", first), false);
+  const replaced = { ...first, ...await makePinCredentials("5678") };
+  assert.equal(await verifyPin("1234", replaced), false);
+  assert.equal(await verifyPin("5678", replaced), true);
 });
