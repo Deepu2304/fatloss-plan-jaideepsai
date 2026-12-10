@@ -28,15 +28,24 @@ test("each profile has a seven-day goal-specific routine", () => {
 });
 
 test("prep reminders use each profile's actual times and grocery reminder is Sunday morning", () => {
-  for (const [plan, expectedBreakfastMinutes] of [[mealPlan, 6 * 60], [amruthaMealPlan, 6 * 60 + 30]]) {
-    const reminders = buildReminderNotifications(plan);
-    assert.equal(reminders.length, 29);
-    assert.equal(new Set(reminders.map((item) => item.id)).size, 29);
+  for (const [plan, profileId, expectedBreakfastMinutes] of [[mealPlan, "deepu", 6 * 60], [amruthaMealPlan, "amrutha", 6 * 60 + 30]]) {
+    const reminders = buildReminderNotifications(plan, profileId);
+    assert.equal(reminders.length, 151);
+    assert.equal(new Set(reminders.map((item) => item.id)).size, reminders.length);
     const breakfast = reminders.find((item) => item.title === "Breakfast prep reminder" && item.schedule.on.weekday === 2);
     const breakfastMinutes = breakfast.schedule.on.hour * 60 + breakfast.schedule.on.minute;
     assert.equal(breakfastMinutes, expectedBreakfastMinutes);
     const grocery = reminders.find((item) => item.title === "Sunday grocery list");
     assert.deepEqual(grocery.schedule.on, { weekday: 1, hour: 9, minute: 0 });
+    const wake = reminders.find((item) => item.title === "Good morning · 7:00 AM" && item.schedule.on.weekday === 2);
+    assert.deepEqual(wake.schedule.on, { weekday: 2, hour: 7, minute: 0 });
+    assert.equal(wake.isExactNotification, true);
+    const water = reminders.filter((item) => item.title === "Water break" && item.schedule.on.weekday === 2);
+    assert.equal(water.length, 14);
+    assert.deepEqual(water.map((item) => item.schedule.on.hour), Array.from({ length: 14 }, (_, i) => i + 8));
+    assert.ok(water.every((item) => item.body.includes("“") && item.body.includes("”")));
+    const workout = reminders.find((item) => item.title === "Strength session" && item.schedule.on.weekday === 2);
+    assert.equal(workout.schedule.on.hour, profileId === "amrutha" ? 17 : 11);
   }
 });
 

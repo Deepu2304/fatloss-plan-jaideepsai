@@ -111,6 +111,7 @@ export function DietDashboard({ userProfile, onSwitchProfile, onUpdateProfile, c
   const [profileForm, setProfileForm] = useState(userProfile);
   const [reminderStatus, setReminderStatus] = useState("");
   const [remindersEnabled, setRemindersEnabled] = useState(() => readSaved("diet-reminders-enabled", false));
+  const [moreOpen, setMoreOpen] = useState(false);
   const previousReminderProfile = useRef(userProfile.id);
 
   useEffect(() => { localStorage.setItem(profileStorageKey(userProfile.id, "doneMeals"), JSON.stringify(doneMeals)); }, [doneMeals, userProfile.id]);
@@ -241,14 +242,16 @@ export function DietDashboard({ userProfile, onSwitchProfile, onUpdateProfile, c
         let permission = await LocalNotifications.checkPermissions();
         if (permission.display !== "granted") permission = await LocalNotifications.requestPermissions();
         if (permission.display !== "granted") throw new Error("Allow notifications in Android settings to turn reminders on.");
-        await LocalNotifications.createChannel({ id: "diet-reminders", name: "Meal and grocery reminders", description: "Meal preparation and weekly grocery reminders", importance: 3 });
-        await LocalNotifications.cancel({ notifications: Array.from({ length: 100 }, (_, index) => ({ id: 5100 + index })) });
-        await LocalNotifications.schedule({ notifications: buildReminderNotifications(selectedPlan) });
+        await LocalNotifications.createChannel({ id: "nuvyra-routine", name: "NUVYRA daily rhythm", description: "Water, meals, movement, wind-down and grocery reminders", importance: 4 });
+        await LocalNotifications.createChannel({ id: "nuvyra-alarm", name: "NUVYRA wake-up reminder", description: "Your fixed 7:00 AM wake-up reminder", importance: 5 });
+        await LocalNotifications.cancel({ notifications: Array.from({ length: 400 }, (_, index) => ({ id: 5100 + index })) });
+        const result = await LocalNotifications.schedule({ notifications: buildReminderNotifications(selectedPlan, userProfile.id) });
         localStorage.setItem("diet-reminders-enabled", "true");
         setRemindersEnabled(true);
-        setReminderStatus("Reminders are on: meal prep about one hour before your listed meal times, plus a Sunday grocery reminder at 9:00 AM.");
+        const exactWarning = result?.warnings?.length ? " Android may use an inexact wake-up reminder if exact-alarm access is not allowed." : "";
+        setReminderStatus(`Reminders are on: fixed 7:00 AM wake-up, hourly water nudges from 8:00 AM–9:00 PM, meals, movement, 10:00 PM wind-down, and Sunday groceries.${exactWarning}`);
       } else {
-        await LocalNotifications.cancel({ notifications: Array.from({ length: 100 }, (_, index) => ({ id: 5100 + index })) });
+        await LocalNotifications.cancel({ notifications: Array.from({ length: 400 }, (_, index) => ({ id: 5100 + index })) });
         localStorage.setItem("diet-reminders-enabled", "false");
         setRemindersEnabled(false);
         setReminderStatus("Reminders are off.");
@@ -263,7 +266,10 @@ export function DietDashboard({ userProfile, onSwitchProfile, onUpdateProfile, c
     previousReminderProfile.current = userProfile.id;
   }, [userProfile.id, remindersEnabled]);
 
-  const tabs = [["plan", "📅 Plan"], ["dashboard", "📊 Dashboard"], ["routine", "🏃 Routine & workouts"], ["track", "📈 Trackers"], ["symptoms", "🧭 Check-in"], ["groceries", "🛒 Groceries"], ["foods", "🥗 Food guide"], ["profile", "👤 Profile"]];
+  const tabs = [["plan", "Plan"], ["dashboard", "Insights"], ["routine", "Routine"], ["track", "Trackers"], ["symptoms", "Check-in"], ["groceries", "Groceries"], ["foods", "Food guide"], ["profile", "Profile"]];
+  const tabIcons = { plan: "◷", dashboard: "▥", routine: "↗", track: "⌁", symptoms: "♡", groceries: "⌑", foods: "✳", profile: "○" };
+  const primaryTabs = tabs.filter(([id]) => ["plan", "dashboard", "routine", "groceries", "profile"].includes(id));
+  const secondaryTabs = tabs.filter(([id]) => ["track", "symptoms", "foods"].includes(id));
   const targetProtein = profile.weight ? Math.round(Number(profile.weight) * (userProfile.id === "amrutha" ? 1.4 : 1.2)) : null;
   const completedCount = Object.entries(doneMeals).filter(([key, value]) => value && key.startsWith(`${todayKey()}-`)).length;
   const weeklyAverage = weekData.reduce((sum, entry) => sum + entry.macros.protein, 0) / weekData.length;
@@ -278,9 +284,13 @@ export function DietDashboard({ userProfile, onSwitchProfile, onUpdateProfile, c
       <div className="quick-stats"><div><b>🔥 {completedCount}</b><small>meals checked</small></div><button onClick={() => persistWater(1)} aria-label="Add one glass of water">💧 {water}/8 glasses <span>＋</span></button><div><b>🎯 {targetProtein ? `${targetProtein}g` : "Not set"}</b><small>{userProfile.id === "amrutha" ? "exercise protein guide" : "starting protein guide"}</small></div></div>
     </header>
 
-    <nav className="tabs" aria-label="Diet app sections">{tabs.map(([id, label]) => <button className={tab === id ? "active" : ""} key={id} onClick={() => setTab(id)}>{label}</button>)}</nav>
+    <nav className="tabs" aria-label="Diet app sections">
+      {tabs.map(([id, label]) => <button className={`${tab === id ? "active" : ""} ${secondaryTabs.some(([secondaryId]) => secondaryId === id) ? "secondary-tab" : ""}`} key={id} onClick={() => { setTab(id); setMoreOpen(false); }} aria-current={tab === id ? "page" : undefined}><span className="tab-icon" aria-hidden="true">{tabIcons[id]}</span><span>{label}</span></button>)}
+      <button className={`more-tab ${moreOpen || secondaryTabs.some(([id]) => id === tab) ? "active" : ""}`} onClick={() => setMoreOpen((open) => !open)} aria-expanded={moreOpen}><span className="tab-icon" aria-hidden="true">···</span><span>{moreOpen ? "Close" : "More"}</span></button>
+    </nav>
+    {moreOpen && <nav className="more-menu" aria-label="More sections">{secondaryTabs.map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => { setTab(id); setMoreOpen(false); }}><span className="tab-icon" aria-hidden="true">{tabIcons[id]}</span>{label}</button>)}</nav>}
 
-    <section className="content">
+    <section className="content page-enter" key={tab}>
       {tab === "plan" && <>
         <div className="day-picker">{selectedPlan.map((item, index) => <button key={item.day} className={dayIndex === index ? "selected" : ""} onClick={() => { setDayIndex(index); setSwaps({}); }}>{item.day.slice(0, 3)}{item.day === "Saturday" && <span>🌿</span>}</button>)}</div>
         <div className="plan-actions"><span>Tap a meal for preparation steps. Swap suggestions are starting ideas; re-check portions.</span><button onClick={() => window.print()}>Print / save PDF</button></div>
@@ -297,7 +307,7 @@ export function DietDashboard({ userProfile, onSwitchProfile, onUpdateProfile, c
 
       {tab === "dashboard" && <section className="panel"><div className="section-heading"><span className="eyebrow">SEVEN-DAY VIEW</span><h2>Nutrition dashboard</h2><p>Daily totals add up from the meal-level estimates shown in the plan.</p></div><div className="average-cards"><div><b>{Math.round(weeklyAverage)}g</b><span>Average protein</span></div><div><b>{Math.round(weekData.reduce((n, d) => n + d.kcal, 0) / 7)}</b><span>Average kcal</span></div><div><b>{completedCount}</b><span>Meals checked off</span></div></div><div className="chart-wrap"><h3>Protein by day</h3>{weekData.map((entry, i) => <div className="chart-row" key={entry.day}><span>{entry.day.slice(0, 3)}{i === 5 ? " 🌿" : ""}</span><div className="track"><span style={{ width: `${Math.min(100, entry.macros.protein / Math.max(targetProtein, 1) * 100)}%` }} /></div><b>{entry.macros.protein}g</b></div>)}</div><div className="table-scroll"><table><thead><tr><th>Day</th><th>kcal*</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Fiber</th></tr></thead><tbody>{weekData.map((entry, i) => <tr key={entry.day}><td>{entry.day}{i === 5 ? " 🌿" : ""}</td><td>{entry.kcal}</td><td>{entry.macros.protein}g</td><td>{entry.macros.carbs}g</td><td>{entry.macros.fat}g</td><td>{entry.macros.fiber}g</td></tr>)}</tbody></table></div><p className="macro-note">*Calories use 4/4/9 kcal per gram, with fiber estimated at 2 kcal/g. These are planning estimates, not laboratory analysis.</p></section>}
 
-      {tab === "routine" && <section className="panel"><div className="section-heading"><span className="eyebrow">BUILT AROUND {userProfile.name.toUpperCase()}’S GOAL</span><h2>{routinePlans[userProfile.id]?.title}</h2><p>{routinePlans[userProfile.id]?.summary}</p></div><div className="routine-columns"><div><h3>Suggested daily rhythm</h3><ol className="routine-timeline">{routinePlans[userProfile.id]?.schedule.map((item) => <li key={item}>{item}</li>)}</ol></div><div className="reminder-card"><h3>Android reminders</h3><p>Get a local notification around one hour before breakfast, lunch, snack and dinner. A grocery-list reminder arrives Sunday at 9:00 AM.</p><button className="primary" onClick={() => configureReminders(!remindersEnabled)}>{remindersEnabled ? "Turn reminders off" : "Turn reminders on"}</button>{reminderStatus && <p role="status">{reminderStatus}</p>}<small>Android will ask for notification permission. Reminder times follow the meal times shown in this app.</small></div></div><h3 className="routine-week-title">Weekly movement plan</h3><div className="routine-week">{routinePlans[userProfile.id]?.week.map(([dayName, focus, ...options]) => <article key={dayName}><span className="eyebrow">{dayName}</span><h4>{focus}</h4>{options.map((text, index) => <p key={`${index}-${text}`}><b>{index % 2 === 0 ? "Home" : "Gym"}:</b> {text}</p>)}</article>)}</div><div className="precautions"><h3>Helpful precautions</h3><ul>{routinePlans[userProfile.id]?.safety.map((text) => <li key={text}>{text}</li>)}</ul><p>For most adults, public health guidance is to build toward 150–300 minutes of moderate activity weekly and strength work on at least two days, as ability and health allow. Start below that if needed and progress gradually.</p></div></section>}
+      {tab === "routine" && <section className="panel"><div className="section-heading"><span className="eyebrow">BUILT AROUND {userProfile.name.toUpperCase()}’S GOAL</span><h2>{routinePlans[userProfile.id]?.title}</h2><p>{routinePlans[userProfile.id]?.summary}</p></div><div className="routine-columns"><div><h3>Suggested daily rhythm</h3><ol className="routine-timeline">{routinePlans[userProfile.id]?.schedule.map((item) => <li key={item}>{item}</li>)}</ol></div><div className="reminder-card"><span className="eyebrow">ANDROID NOTIFICATIONS</span><h3>Your daily rhythm, on time</h3><p>Fixed 7:00 AM wake-up and 10:00 PM wind-down reminders, hourly water nudges with a fresh motivational line from 8:00 AM to 9:00 PM, meal preparation, walks, scheduled workouts, and Sunday groceries.</p><button className="primary" onClick={() => configureReminders(!remindersEnabled)}>{remindersEnabled ? "Turn reminders off" : "Turn reminders on"}</button>{reminderStatus && <p role="status">{reminderStatus}</p>}<small>Times use your device’s local time. Allow notifications; Android may also ask for Alarms & reminders access for the fixed wake-up alert. Sleep reminders cannot put the whole phone into sleep mode.</small></div></div><h3 className="routine-week-title">Weekly movement plan</h3><div className="routine-week">{routinePlans[userProfile.id]?.week.map(([dayName, focus, ...options]) => <article key={dayName}><span className="eyebrow">{dayName}</span><h4>{focus}</h4>{options.map((text, index) => <p key={`${index}-${text}`}><b>{index % 2 === 0 ? "Home" : "Gym"}:</b> {text}</p>)}</article>)}</div><div className="precautions"><h3>Helpful precautions</h3><ul>{routinePlans[userProfile.id]?.safety.map((text) => <li key={text}>{text}</li>)}</ul><p>For most adults, public health guidance is to build toward 150–300 minutes of moderate activity weekly and strength work on at least two days, as ability and health allow. Start below that if needed and progress gradually.</p></div></section>}
 
       {tab === "track" && <section className="panel"><div className="section-heading"><span className="eyebrow">SAVED ON THIS DEVICE</span><h2>Progress trackers</h2><p>Your entries stay in this browser’s local storage.</p></div><form className="form-grid" onSubmit={saveProgress}><label>Weight (kg)<input type="number" min="30" max="300" step="0.1" value={profile.weight} onChange={(e) => setProfile({ ...profile, weight: e.target.value })}/></label><label>Waist (cm)<input type="number" min="30" max="250" step="0.1" value={profile.waist} onChange={(e) => setProfile({ ...profile, waist: e.target.value })}/></label><label>Energy today<select value={profile.energy} onChange={(e) => setProfile({ ...profile, energy: e.target.value })}><option value="1">Low</option><option value="2">Below average</option><option value="3">Okay</option><option value="4">Good</option><option value="5">High</option></select></label><label>Workout distance (km)<input type="number" min="0" max="100" step="0.1" value={profile.workoutKm} onChange={(e) => setProfile({ ...profile, workoutKm: e.target.value })}/></label><label>Water glasses<input type="number" min="0" max="20" value={water} onChange={(e) => setWater(Number(e.target.value))}/></label><button className="primary" type="submit">Save today’s check-in</button></form><div className="water-control"><button onClick={() => persistWater(-1)}>−</button><span>💧 {water} of 8 glasses</span><button onClick={() => persistWater(1)}>＋</button></div><div className="table-scroll"><table><thead><tr><th>Date</th><th>Weight</th><th>Waist</th><th>Energy</th><th>Workout</th><th>Water</th></tr></thead><tbody>{logs.slice().reverse().map((row) => <tr key={row.date}><td>{row.date}</td><td>{row.weight || "—"}</td><td>{row.waist ?? "—"}</td><td>{row.energy}/5</td><td>{row.workoutKm ?? "—"} km</td><td>{row.water} glasses</td></tr>)}</tbody></table></div></section>}
 
@@ -323,7 +333,7 @@ export default function App() {
   const [showLanding, setShowLanding] = useState(true);
   useEffect(() => { localStorage.setItem(PROFILE_STORE_KEY, JSON.stringify(profiles)); }, [profiles]);
   if (showLanding) return <NuvyraLanding onEnter={() => setShowLanding(false)} />;
-  if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY) return <SecureAccess />;
+  if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY) return <SecureAccess onHome={() => setShowLanding(true)} />;
   if (!activeProfile) return <ProfileAccess profiles={profiles} onProfilesChange={setProfiles} onUnlock={setActiveProfile} />;
   return <DietDashboard userProfile={activeProfile} onSwitchProfile={() => setActiveProfile(null)} onUpdateProfile={(updated) => { setProfiles((all) => all.map((profile) => profile.id === updated.id ? updated : profile)); setActiveProfile(updated); }} />;
 }

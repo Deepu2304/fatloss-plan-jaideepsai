@@ -28,6 +28,7 @@ export function NuvyraLanding({ onEnter }) {
       <p className="landing-tagline">OWN YOUR EVERYDAY.</p>
       <div className="landing-rule"/>
       <p className="landing-description">A steadier way to care for your food, movement and progress.</p>
+      <div className="landing-highlights"><span>Meal plans</span><i/><span>Daily rhythm</span><i/><span>Progress</span></div>
       <button className="landing-enter" onClick={onEnter}>Enter your space <span aria-hidden="true">↗</span></button>
       <span className="landing-footnote">YOUR ROUTINE · YOUR PACE</span>
     </section>
