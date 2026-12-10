@@ -41,7 +41,7 @@ where id = 'deepu';
 
 Then Deepu creates an account using that exact address and confirms the email. A database trigger attaches the account to Deepu and grants the admin role. This is the only automatic admin assignment. Amrutha and future members must use their own confirmed email and be assigned by the Deepu admin. Each member account is bound to one profile; the app provides no profile switch while signed in.
 
-Members choose separately whether to sync data to Supabase and whether Deepu may view their details and progress. Existing browser data is only synced after the member enables cloud sync. With sync disabled, their assigned profile continues to work locally in that browser. Deepu's admin dashboard shows only profile data whose owner enabled admin access. Owners can withdraw either choice from the profile access screen; withdrawing admin access blocks further admin reads immediately.
+Members choose whether to sync data to Supabase; with sync disabled, their assigned profile continues locally in that browser. Deepu controls profile assignments and can review data for all profiles from the admin access view. Members see only their assigned diet profile and cannot switch profiles or open the admin controls. Apply `20261210200000_admin_controlled_profile_access.sql` after the initial secure access migration to enable this admin-controlled access model.
 
 ## Android app
 

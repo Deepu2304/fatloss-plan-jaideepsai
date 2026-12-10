@@ -90,7 +90,7 @@ function PasswordChangePanel({ onSave }) {
   return <section className="pin-settings"><div><b>Account password</b><p>Change the password you use to sign in to NUVYRA.</p></div>{!open ? <button className="switch-profile" onClick={() => setOpen(true)}>Change password</button> : <form className="pin-change-form" onSubmit={submit}><label>New password<input type="password" minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label><label>Confirm new password<input type="password" minLength={8} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required /></label>{message && <p role="status" className={message.includes("changed") ? "pin-success" : "pin-error"}>{message}</p>}<div className="pin-change-actions"><button className="primary" disabled={busy}>{busy ? "Saving…" : "Save password"}</button><button type="button" className="switch-profile" onClick={() => { setOpen(false); setMessage(""); }}>Cancel</button></div></form>}</section>;
 }
 
-export function DietDashboard({ userProfile, onSwitchProfile, onUpdateProfile, cloudState, onCloudStateChange, onPrivacySettings, onChangePassword }) {
+export function DietDashboard({ userProfile, onSwitchProfile, onUpdateProfile, cloudState, onCloudStateChange, onPrivacySettings, onChangePassword, onManageAccess }) {
   const [tab, setTab] = useState("plan");
   const [dayIndex, setDayIndex] = useState(0);
   const [swaps, setSwaps] = useState({});
@@ -274,7 +274,7 @@ export function DietDashboard({ userProfile, onSwitchProfile, onUpdateProfile, c
       <div className="hero-kicker">Personalized · Portion-aware · Flexible</div>
       <h1>{userProfile.id === "amrutha" ? "Udupi Coastal Meal Plan" : "Gut-Friendly Diet Plan"}</h1>
       <p>{userProfile.name}’s goal: {userProfile.goal || "Build healthy habits"} · meals, routines and progress stay separate</p>
-      <div className="hero-pills"><span>👤 {userProfile.name}</span><span>🏋️ {profile.weight || "Weight not set"}{profile.weight ? " kg" : ""}</span><span>📏 {userProfile.height || "Height not set"}{userProfile.height ? " cm" : ""}</span><span>🌿 Saturday vegetarian</span><span>🚫 Exclusions respected</span><button className="switch-profile" onClick={onSwitchProfile}>{onPrivacySettings ? "Sign out" : "Switch profile"}</button></div>
+      <div className="hero-pills"><span>👤 {userProfile.name}</span><span>🏋️ {profile.weight || "Weight not set"}{profile.weight ? " kg" : ""}</span><span>📏 {userProfile.height || "Height not set"}{userProfile.height ? " cm" : ""}</span><span>🌿 Saturday vegetarian</span><span>🚫 Exclusions respected</span>{onManageAccess && <button className="switch-profile" onClick={onManageAccess}>Manage profile access</button>}<button className="switch-profile" onClick={onSwitchProfile}>Sign out</button></div>
       <div className="quick-stats"><div><b>🔥 {completedCount}</b><small>meals checked</small></div><button onClick={() => persistWater(1)} aria-label="Add one glass of water">💧 {water}/8 glasses <span>＋</span></button><div><b>🎯 {targetProtein ? `${targetProtein}g` : "Not set"}</b><small>{userProfile.id === "amrutha" ? "exercise protein guide" : "starting protein guide"}</small></div></div>
     </header>
 
