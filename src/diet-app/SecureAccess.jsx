@@ -93,6 +93,7 @@ export default function SecureAccess() {
         const own = rows.find((row) => row.owner_user_id === current.user.id);
         if (own) {
           setProfile(own);
+          setLocalOnly(!own.cloud_sync_consent_at);
           if (own.cloud_sync_consent_at) {
             const [stateRes, detailsRes] = await Promise.all([supabase.from("profile_state").select("state").eq("profile_id", own.id).maybeSingle(), supabase.from("profile_details").select("details").eq("profile_id", own.id).maybeSingle()]);
             if (stateRes.error || detailsRes.error) setError(stateRes.error?.message || detailsRes.error?.message);
@@ -104,6 +105,7 @@ export default function SecureAccess() {
       const owned = await supabase.from("app_profiles").select("id,display_name,owner_email,owner_user_id,cloud_sync_consent_at,admin_progress_consent_at").eq("owner_user_id", current.user.id).maybeSingle();
       if (owned.error) setError(owned.error.message); else if (owned.data) {
         setProfile(owned.data);
+        setLocalOnly(!owned.data.cloud_sync_consent_at);
         if (owned.data.cloud_sync_consent_at) {
           const [stateRes, detailsRes] = await Promise.all([supabase.from("profile_state").select("state").eq("profile_id", owned.data.id).maybeSingle(), supabase.from("profile_details").select("details").eq("profile_id", owned.data.id).maybeSingle()]);
           if (stateRes.error || detailsRes.error) setError(stateRes.error?.message || detailsRes.error?.message);
