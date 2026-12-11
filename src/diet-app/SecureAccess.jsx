@@ -3,10 +3,34 @@ import { createClient } from "@supabase/supabase-js";
 import { DietDashboard } from "./App.jsx";
 import { DEFAULT_PROFILES } from "./ProfileAccess.jsx";
 import { NuvyraMark, NuvyraWordmark } from "./NuvyraBrand.jsx";
+import { mergeProfileDetails, mergeProfileState, readLocalProfileDetails, readLocalProfileState } from "./profileStorageSync.js";
 
 const supabase = import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY ? createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 }) : null;
+
+async function syncExistingLocalData(profileId) {
+  const localState = readLocalProfileState(profileId);
+  const localDetails = readLocalProfileDetails(profileId);
+  if (!Object.keys(localState).length && !Object.keys(localDetails).length) return;
+
+  const [stateResult, detailsResult] = await Promise.all([
+    supabase.from("profile_state").select("state").eq("profile_id", profileId).maybeSingle(),
+    supabase.from("profile_details").select("details").eq("profile_id", profileId).maybeSingle(),
+  ]);
+  if (stateResult.error || detailsResult.error) throw new Error(stateResult.error?.message || detailsResult.error?.message || "Could not read this profile’s existing cloud data.");
+
+  if (Object.keys(localState).length) {
+    const state = mergeProfileState(stateResult.data?.state || {}, localState);
+    const { error } = await supabase.from("profile_state").upsert({ profile_id: profileId, state, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  }
+  if (Object.keys(localDetails).length) {
+    const details = mergeProfileDetails(detailsResult.data?.details || {}, localDetails);
+    const { error } = await supabase.from("profile_details").upsert({ profile_id: profileId, details, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  }
+}
 
 function AccessShell({ children, variant = "default", onHome }) {
   return <main className={`profile-gate ${variant === "login" ? "login-gate" : ""}`}>
@@ -52,11 +76,12 @@ function Consent({ profile, onConfirm, onSignOut }) {
     try {
       const { error: syncError } = await supabase.rpc("nuvyra_set_cloud_sync_consent", { p_profile_id: profile.id, p_consent: sync });
       if (syncError) throw syncError;
-      onConfirm(sync);
+      if (sync) await syncExistingLocalData(profile.id);
+      await onConfirm(sync);
     } catch (error) { setMessage(error.message || "Could not save these choices."); }
     finally { setBusy(false); }
   };
-  return <AccessShell><span className="eyebrow gate-eyebrow">{profile.display_name.toUpperCase()} · PROFILE SETTINGS</span><h1>Your profile, your choice</h1><p>Choose whether to sync your plan and progress across devices. Deepu manages profile assignments and has admin access to profiles in NUVYRA.</p><div className="profile-plan-note"><label className="consent-row"><input type="checkbox" checked={sync} onChange={(e) => setSync(e.target.checked)} /><span><b>Sync my profile across devices</b><small>Meal checkoffs, water, progress logs, profile details, symptom notes, and grocery checks will be stored in NUVYRA’s Supabase project.</small></span></label></div>{message && <p role="alert" className="pin-error">{message}</p>}<div className="consent-actions"><button className="primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save choices and continue"}</button><button className="switch-profile" onClick={onSignOut}>Sign out</button></div></AccessShell>;
+  return <AccessShell><span className="eyebrow gate-eyebrow">{profile.display_name.toUpperCase()} · PROFILE SETTINGS</span><h1>Your profile, your choice</h1><p>Turn on cloud sync to use your progress on both the Android app and website. When you opt in, saved data on this device is merged with your cloud profile; existing cloud values take priority when they conflict. Deepu can review assigned profiles.</p><div className="profile-plan-note"><label className="consent-row"><input type="checkbox" checked={sync} onChange={(e) => setSync(e.target.checked)} /><span><b>Sync my profile across devices</b><small>Meal checkoffs, water, trackers, symptoms, grocery checks, and profile details. If you leave this off, new data stays on this device.</small></span></label></div>{message && <p role="alert" className="pin-error">{message}</p>}<div className="consent-actions"><button className="primary" disabled={busy} onClick={save}>{busy ? "Saving…" : sync ? "Sync and continue" : "Continue on this device"}</button><button className="switch-profile" onClick={onSignOut}>Sign out</button></div></AccessShell>;
 }
 
 function Admin({ profiles, reload, onSignOut, onReturnToPlan }) {
@@ -101,7 +126,6 @@ export default function SecureAccess({ onHome }) {
         const own = rows.find((row) => row.owner_user_id === current.user.id);
         if (own) {
           setProfile(own);
-          setLocalOnly(!own.cloud_sync_consent_at);
           if (own.cloud_sync_consent_at) {
             const [stateRes, detailsRes] = await Promise.all([supabase.from("profile_state").select("state").eq("profile_id", own.id).maybeSingle(), supabase.from("profile_details").select("details").eq("profile_id", own.id).maybeSingle()]);
             if (stateRes.error || detailsRes.error) setError(stateRes.error?.message || detailsRes.error?.message);
@@ -113,7 +137,6 @@ export default function SecureAccess({ onHome }) {
       const owned = await supabase.from("app_profiles").select("id,display_name,owner_email,owner_user_id,cloud_sync_consent_at,admin_progress_consent_at").eq("owner_user_id", current.user.id).maybeSingle();
       if (owned.error) setError(owned.error.message); else if (owned.data) {
         setProfile(owned.data);
-        setLocalOnly(!owned.data.cloud_sync_consent_at);
         if (owned.data.cloud_sync_consent_at) {
           const [stateRes, detailsRes] = await Promise.all([supabase.from("profile_state").select("state").eq("profile_id", owned.data.id).maybeSingle(), supabase.from("profile_details").select("details").eq("profile_id", owned.data.id).maybeSingle()]);
           if (stateRes.error || detailsRes.error) setError(stateRes.error?.message || detailsRes.error?.message);

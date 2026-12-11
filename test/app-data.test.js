@@ -4,6 +4,7 @@ import { mealPlan } from "../src/diet-app/mealPlan.js";
 import { amruthaMealPlan } from "../src/diet-app/amruthaPlan.js";
 import { routinePlans } from "../src/diet-app/routines.js";
 import { buildReminderNotifications } from "../src/diet-app/reminders.js";
+import { mergeProfileDetails, mergeProfileState, readLocalProfileState } from "../src/diet-app/profileStorageSync.js";
 import { makePinCredentials, verifyPin } from "../src/diet-app/pinSecurity.js";
 
 test("both profiles have seven days and Saturday meal items are vegetarian", () => {
@@ -47,6 +48,42 @@ test("prep reminders use each profile's actual times and grocery reminder is Sun
     const workout = reminders.find((item) => item.title === "Strength session" && item.schedule.on.weekday === 2);
     assert.equal(workout.schedule.on.hour, profileId === "amrutha" ? 17 : 11);
   }
+});
+
+test("cloud opt-in merges device data and keeps cloud values on conflicts", () => {
+  const local = {
+    doneMeals: { breakfast: true, lunch: true },
+    water: 5,
+    profile: { weight: 99, waist: 104 },
+    progressLogs: [{ date: "2026-12-09", weight: 99 }, { date: "2026-12-10", weight: 98 }],
+    symptoms: [{ date: "2026-12-09", tags: ["Bloating"], note: "local" }],
+    groceryChecks: { rice: true },
+  };
+  const cloud = {
+    doneMeals: { lunch: false, dinner: true },
+    water: 3,
+    profile: { weight: 97 },
+    progressLogs: [{ date: "2026-12-10", weight: 97 }],
+    groceryChecks: { eggs: true },
+  };
+  const merged = mergeProfileState(cloud, local);
+  assert.deepEqual(merged.doneMeals, { breakfast: true, lunch: false, dinner: true });
+  assert.equal(merged.water, 3);
+  assert.deepEqual(merged.profile, { weight: 97, waist: 104 });
+  assert.deepEqual(merged.progressLogs, [{ date: "2026-12-09", weight: 99 }, { date: "2026-12-10", weight: 97 }]);
+  assert.deepEqual(merged.groceryChecks, { rice: true, eggs: true });
+  assert.deepEqual(mergeProfileDetails({ age: 31 }, { goal: "Fat loss", age: 30 }), { goal: "Fat loss", age: 31 });
+});
+
+test("local state migration reads this profile and the legacy Deepu water key", () => {
+  const values = new Map([
+    ["diet-user-deepu-doneMeals", JSON.stringify({ mealA: true })],
+    ["diet-user-deepu-water-2026-12-10", JSON.stringify(2)],
+    ["diet-user-deepu-profile", JSON.stringify({ weight: 100 })],
+  ]);
+  const storage = { getItem: (key) => values.has(key) ? values.get(key) : null };
+  const local = readLocalProfileState("deepu", storage, new Date(2026, 11, 10));
+  assert.deepEqual(local, { doneMeals: { mealA: true }, water: 2, profile: { weight: 100 } });
 });
 
 test("profile PINs are salted, verifiable, and replaceable without storing the PIN", async () => {
